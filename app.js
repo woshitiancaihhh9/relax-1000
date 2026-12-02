@@ -73,26 +73,53 @@
     var meta=document.querySelector('.ch-meta');if(meta&&meta.textContent.indexOf('点选项')<0)meta.textContent+=' · 点选项即判对错';
   }
 
+  // 笔记渲染器只在章节页加载；离线或加载失败时仍能编辑原文。
+  if(qs.length){
+    var renderer=document.createElement('script'),ownScript=document.currentScript;
+    renderer.src=new URL('note-loader.js?v=20261101',ownScript&&ownScript.src||location.href).href;
+    renderer.onerror=function(){window.dispatchEvent(new Event('rx-note-renderer-error'));};
+    document.head.appendChild(renderer);
+  }
   // ---- 每道题 ----
   qs.forEach(function(a){
     var mcb=a.querySelector('input.master-cb');var id=mcb?mcb.getAttribute('data-qid'):a.id;a._qid=id;
     var headEl=a.querySelector('.q-head');
-    // 笔记与答题进度分开存储；每次编辑立即保存到本机。
+    // 保持旧的笔记存储格式和同步机制；编辑原文，展示时渲染格式。
     var notesKey='relax1000.notes',notes=load(notesKey),note=document.createElement('details');
     note.className='rx-note';
-    note.innerHTML='<summary>我的笔记 <span class="rx-note-badge" hidden>已记录</span></summary><div class="rx-note-body"><textarea rows="3" placeholder="记录思路、易错点或复习心得…"></textarea><div class="rx-note-status" aria-live="polite">自动保存在本设备；开启同步后可在其他设备查看。</div></div>';
-    var answer=a.querySelector('details.ans'),field=note.querySelector('textarea'),badge=note.querySelector('.rx-note-badge'),noteStatus=note.querySelector('.rx-note-status');
+    note.innerHTML='<summary>我的笔记 <span class="rx-note-badge" hidden>已记录</span></summary><div class="rx-note-body"><div class="rx-note-preview"></div><textarea rows="3" placeholder="记录思路、易错点或复习心得…" hidden></textarea><div class="rx-note-actions"><button type="button" class="rx-note-edit">编辑笔记</button><span class="rx-note-help">支持粘贴表格、粗体及公式；也支持 Markdown 和 $公式$。</span></div><div class="rx-note-status" aria-live="polite">自动保存在本设备；开启同步后可在其他设备查看。</div></div>';
+    var answer=a.querySelector('details.ans'),field=note.querySelector('textarea'),badge=note.querySelector('.rx-note-badge'),noteStatus=note.querySelector('.rx-note-status'),preview=note.querySelector('.rx-note-preview'),edit=note.querySelector('.rx-note-edit');
     field.setAttribute('aria-label',(a.querySelector('.q-num')?a.querySelector('.q-num').textContent:'题目')+'的笔记');
     field.value=typeof notes[id]==='string'?notes[id]:'';badge.hidden=!field.value;
+    var editing=!field.value;
+    function resizeNote(){if(!field.hidden&&note.open){field.style.height='auto';field.style.height=field.scrollHeight+'px';}}
+    function showNote(){
+      edit.textContent=editing?'完成':'编辑笔记';field.hidden=!editing;preview.hidden=editing;
+      if(!editing){if(window.RxNotes){preview.innerHTML=window.RxNotes.render(field.value);}else{preview.textContent=field.value;preview.style.whiteSpace='pre-wrap';}if(window.RxNotes)preview.style.whiteSpace='';}
+      resizeNote();
+    }
     if(answer)answer.insertAdjacentElement('afterend',note);else a.appendChild(note);
+    showNote();
+    note.addEventListener('toggle',resizeNote);
+    edit.addEventListener('click',function(){editing=!editing;showNote();if(editing){field.focus();resizeNote();}});
+    window.addEventListener('resize',resizeNote);
+    window.addEventListener('rx-note-renderer-ready',showNote);
+    window.addEventListener('rx-note-renderer-error',function(){noteStatus.textContent='排版组件未加载，原文仍可编辑并保存；请检查网络后刷新。';});
+    field.addEventListener('paste',function(e){
+      var html=e.clipboardData&&e.clipboardData.getData('text/html');
+      if(!html||!window.RxNotes)return;
+      var converted=window.RxNotes.fromHTML(html);if(!converted)return;
+      e.preventDefault();field.setRangeText(converted,field.selectionStart,field.selectionEnd,'end');field.dispatchEvent(new Event('input',{bubbles:true}));
+    });
     field.addEventListener('input',function(){
       var current=load(notesKey);if(field.value)current[id]=field.value;else delete current[id];
       try{localStorage.setItem(notesKey,JSON.stringify(current));badge.hidden=!field.value;noteStatus.textContent='已保存在本设备；开启同步后可在其他设备查看。';}
       catch(e){noteStatus.textContent='保存失败，请检查浏览器存储空间或权限。';}
+      resizeNote();
     });
     window.addEventListener('storage',function(e){
       if(e.key!==notesKey||document.activeElement===field)return;
-      var latest=load(notesKey);field.value=typeof latest[id]==='string'?latest[id]:'';badge.hidden=!field.value;
+      var latest=load(notesKey);field.value=typeof latest[id]==='string'?latest[id]:'';badge.hidden=!field.value;showNote();
     });
     // 已掌握
     if(mcb){mcb.checked=!!M[id];a.classList.toggle('mastered',mcb.checked);
