@@ -2,6 +2,7 @@
 (function(){
   var me=document.currentScript;
   var KEYS=((me&&me.getAttribute('data-keys'))||'').split(',').filter(Boolean);
+  if(KEYS.indexOf('relax1000.done')>=0&&KEYS.indexOf('relax1000.notes')<0)KEYS.push('relax1000.notes');
   if(!KEYS.length||!window.fetch)return;
   var API='https://api.github.com',DESC='kaoyan-progress-sync (auto)';
   var T='gsync.token',G='gsync.gist',BK='gsync.backoff',LAST='gsync.last';
@@ -88,9 +89,10 @@
   function due(){return Date.now()-(+get(LAST)||0)>30000;}
   function quickPush(){ // 页面关闭/切走时尽量把未上传的改动发出去
     if(!token()||!get(G)||backoff())return;
-    if(!KEYS.some(function(k){return get(dirtyKey(k))==='1';}))return;
+    if(!KEYS.some(function(k){return k!=='relax1000.notes'&&get(dirtyKey(k))==='1';}))return;
     clearTimeout(pushTimer);pushTimer=null;
-    gh('PATCH','/gists/'+get(G),{files:payload()},true).then(function(){KEYS.forEach(function(k){LS.removeItem(dirtyKey(k));});}).catch(function(){});
+    var files=payload();delete files[fname('relax1000.notes')];
+    gh('PATCH','/gists/'+get(G),{files:files},true).then(function(){KEYS.forEach(function(k){if(k!=='relax1000.notes')LS.removeItem(dirtyKey(k));});}).catch(function(){});
   }
   function schedulePush(){if(!token())return;status('busy','待上传…');clearTimeout(pushTimer);pushTimer=setTimeout(function(){pushTimer=null;sync();},1500);}
 
@@ -101,7 +103,7 @@
     var bk=backoff();if(bk){status('err','GitHub 暂时限流，'+hmOf(bk)+' 后自动恢复，本地进度已保存');return Promise.resolve();}
     rawSet(LAST,String(Date.now()));
     busy=true;again=false;status('busy','同步中…');
-    var changed=false,needPush=false,g0;
+    var changed=false,needPush=false,g0,noteSnapshot=null;
     return findGist().then(function(g){g0=g;
       return Promise.all(KEYS.map(function(k){
         return readRemote(g,k).then(function(r){
@@ -111,19 +113,21 @@
           if(!same(m.f,lf)||!same(m.m,lm)){
             if(!same(m.f,lf))changed=true;
             rawSet(k,JSON.stringify(unflat(m.f,tpl[k])));rawSet(metaKey(k),JSON.stringify(m.m));
+            if(k==='relax1000.notes')base[k]=m.f;
           }
           if(!r||!same(m.f,rf)||!same(m.m,rm))needPush=true;
         });
       }));
     }).then(function(){
+      noteSnapshot=get('relax1000.notes')+'|'+get(metaKey('relax1000.notes'));
       if(!needPush)return;
       status('busy','上传中…');
       return gh('PATCH','/gists/'+get(G),{files:payload()});
     }).then(function(){
-      KEYS.forEach(function(k){LS.removeItem(dirtyKey(k));});
+      KEYS.forEach(function(k){if(k==='relax1000.notes'&&noteSnapshot!==get(k)+'|'+get(metaKey(k))){again=true;return;}LS.removeItem(dirtyKey(k));});
       busy=false;status('ok','已同步 '+hm());
       if(changed){
-        if(!touched||Date.now()-loadedAt<4000)return location.reload();
+        if(!touched||(Date.now()-loadedAt<4000&&!document.querySelector('.rx-note textarea:focus')))return location.reload();
         status('new','有其他设备的新进度，点我刷新');
       }
       if(again)sync();

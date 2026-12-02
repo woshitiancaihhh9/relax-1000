@@ -77,6 +77,23 @@
   qs.forEach(function(a){
     var mcb=a.querySelector('input.master-cb');var id=mcb?mcb.getAttribute('data-qid'):a.id;a._qid=id;
     var headEl=a.querySelector('.q-head');
+    // 笔记与答题进度分开存储；每次编辑立即保存到本机。
+    var notesKey='relax1000.notes',notes=load(notesKey),note=document.createElement('details');
+    note.className='rx-note';
+    note.innerHTML='<summary>我的笔记 <span class="rx-note-badge" hidden>已记录</span></summary><div class="rx-note-body"><textarea rows="3" placeholder="记录思路、易错点或复习心得…"></textarea><div class="rx-note-status" aria-live="polite">自动保存在本设备；开启同步后可在其他设备查看。</div></div>';
+    var answer=a.querySelector('details.ans'),field=note.querySelector('textarea'),badge=note.querySelector('.rx-note-badge'),noteStatus=note.querySelector('.rx-note-status');
+    field.setAttribute('aria-label',(a.querySelector('.q-num')?a.querySelector('.q-num').textContent:'题目')+'的笔记');
+    field.value=typeof notes[id]==='string'?notes[id]:'';badge.hidden=!field.value;
+    if(answer)answer.insertAdjacentElement('afterend',note);else a.appendChild(note);
+    field.addEventListener('input',function(){
+      var current=load(notesKey);if(field.value)current[id]=field.value;else delete current[id];
+      try{localStorage.setItem(notesKey,JSON.stringify(current));badge.hidden=!field.value;noteStatus.textContent='已保存在本设备；开启同步后可在其他设备查看。';}
+      catch(e){noteStatus.textContent='保存失败，请检查浏览器存储空间或权限。';}
+    });
+    window.addEventListener('storage',function(e){
+      if(e.key!==notesKey||document.activeElement===field)return;
+      var latest=load(notesKey);field.value=typeof latest[id]==='string'?latest[id]:'';badge.hidden=!field.value;
+    });
     // 已掌握
     if(mcb){mcb.checked=!!M[id];a.classList.toggle('mastered',mcb.checked);
       mcb.addEventListener('change',function(){if(mcb.checked)M[id]=1;else delete M[id];a.classList.toggle('mastered',mcb.checked);save();refresh();});}

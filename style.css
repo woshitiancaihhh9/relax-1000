@@ -160,3 +160,14 @@ h2{font-size:19px;margin:34px 0 8px}
 .sidebar .toc-ch .toc-meta{float:none;flex:none;white-space:nowrap}
 .sidebar .toc-ch .bar{flex:0 0 100%}
 @media (max-width:600px){.h-sub{display:block;margin-left:0;line-height:1.5}}
+
+/* 每道题的个人笔记 */
+.rx-note{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.rx-note summary{cursor:pointer;min-height:44px;padding:9px 14px;color:var(--ac);font-size:14px}
+.rx-note summary:focus-visible,.rx-note textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.rx-note-badge{margin-left:8px;color:var(--dim);font-size:13px}
+.rx-note-body{padding:0 14px 12px}
+.rx-note textarea{display:block;width:100%;min-height:88px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:16px;line-height:1.5}
+.rx-note textarea::placeholder{color:var(--dim);opacity:1}
+.rx-note-status{font-size:13px;line-height:1.5;color:var(--dim);margin-top:6px}
+@media (prefers-color-scheme:dark){.rx-note{background:#1e2126}.rx-note textarea{background:#15171b}}
