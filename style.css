@@ -189,3 +189,12 @@ h2{font-size:19px;margin:34px 0 8px}
 .rx-note-preview code{font-size:.92em}
 .rx-note-preview .rx-math-block{overflow-x:auto;text-align:center;margin:.8em 0}
 .rx-note-preview math{font-size:1.05em}
+
+/* 全部笔记：与原章节共享题目状态和笔记 */
+.rx-all-notes-link{color:var(--ac);font-weight:600;margin-bottom:8px}
+.rx-home-notes,.rx-notes-entry{display:inline-block;color:var(--ac);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;white-space:nowrap}
+.rx-home-notes:hover,.rx-notes-entry:hover{border-color:var(--ac)}
+.rx-note-origin{display:inline-block;color:var(--ac);font-size:13px;text-decoration:none;margin-bottom:10px}
+.rx-note-origin:hover{text-decoration:underline}
+#notes-warning{color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:10px;margin:12px 0}
+#notes-loading{color:var(--dim)}

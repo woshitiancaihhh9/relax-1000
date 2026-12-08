@@ -3,8 +3,9 @@
   function load(k){try{var v=JSON.parse(localStorage.getItem(k)||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
   var M=load(MK),W=load(WK),D=load(DK);
   function save(){try{localStorage.setItem(MK,JSON.stringify(M));localStorage.setItem(WK,JSON.stringify(W));localStorage.setItem(DK,JSON.stringify(D));}catch(e){}}
-  var view={f:'all',hm:0};try{var vv=JSON.parse(localStorage.getItem(VKEY)||'{}');if(vv.f)view.f=vv.f;view.hm=vv.hm?1:0;}catch(e){}
-  function saveView(){try{localStorage.setItem(VKEY,JSON.stringify(view));}catch(e){}}
+  var overview=document.body.hasAttribute('data-notes-overview');
+  var view={f:'all',hm:0};try{if(overview)throw 0;var vv=JSON.parse(localStorage.getItem(VKEY)||'{}');if(vv.f)view.f=vv.f;view.hm=vv.hm?1:0;}catch(e){}
+  function saveView(){if(overview)return;try{localStorage.setItem(VKEY,JSON.stringify(view));}catch(e){}}
   function done(id){return !!(D[id]||M[id]||W[id]);}
   var root=document.documentElement,body=document.body;
   // ---- 目录显示/隐藏 ----
@@ -23,6 +24,7 @@
   // 在所有章节页展示全站进度，使用目录中的章节总数，不改变已有存储格式。
   var side=document.querySelector('.sidebar'),sideNav=side&&side.querySelector('.toc');
   var sumTotal=0;
+  if(sideNav){var allNotes=document.createElement('a');allNotes.href='notes.html';allNotes.className='toc-ch rx-all-notes-link'+(overview?' current':'');allNotes.textContent='📝 全部笔记';sideNav.insertBefore(allNotes,sideNav.firstChild);allNotes.addEventListener('click',function(){body.classList.remove('nav-open');});}
   if(sideNav){
     sideNav.querySelectorAll('.toc-ch[data-ch][data-total]').forEach(function(el){sumTotal+=+el.getAttribute('data-total')||0;});
     var summary=document.createElement('section');summary.className='rx-allprog';summary.setAttribute('aria-label','全部题目进度');
@@ -64,6 +66,7 @@
     var tb=document.createElement('div');tb.className='rx-toolbar';
     tb.innerHTML='<span class="rx-seg"><label><input type="radio" name="rx-flt" value="all"><span>全部</span></label><label><input type="radio" name="rx-flt" value="undone"><span>未做</span></label><label><input type="radio" name="rx-flt" value="wrong"><span>错题</span></label><label><input type="radio" name="rx-flt" value="notes"><span>有笔记</span></label></span><label class="rx-hm"><input type="checkbox" id="rx-hidem"><span>屏蔽已掌握</span></label><button type="button" id="rx-expand">展开全部答案</button><button type="button" id="rx-redo">重做本页</button><span class="rx-stat" id="rx-stat"></span>';
     if(head&&head.parentNode)head.parentNode.insertBefore(tb,head.nextSibling);
+    if(!overview){var entry=document.createElement('a');entry.className='rx-notes-entry';entry.href='notes.html';entry.textContent='全部笔记 ↗';tb.insertBefore(entry,tb.querySelector('.rx-hm'));}
     if(['all','undone','wrong','notes'].indexOf(view.f)<0)view.f='all';
     tb.querySelector('input[value="'+view.f+'"]').checked=true;
     var hcb=tb.querySelector('#rx-hidem');hcb.checked=!!view.hm;
@@ -100,8 +103,9 @@
     }
     if(answer)answer.insertAdjacentElement('afterend',note);else a.appendChild(note);
     showNote();
-    note.addEventListener('toggle',function(){resizeNote();if(!note.open&&view.f==='notes')applyFilter();});
-    edit.addEventListener('click',function(){editing=!editing;showNote();if(editing){field.focus();resizeNote();}else if(view.f==='notes')applyFilter();});
+    if(overview)note.open=true;
+    note.addEventListener('toggle',function(){resizeNote();if(!note.open&&(overview||view.f==='notes'))applyFilter();});
+    edit.addEventListener('click',function(){editing=!editing;showNote();if(editing){field.focus();resizeNote();}else if(overview||view.f==='notes')applyFilter();});
     window.addEventListener('resize',resizeNote);
     window.addEventListener('rx-note-renderer-ready',showNote);
     window.addEventListener('rx-note-renderer-error',function(){noteStatus.textContent='排版组件未加载，原文仍可编辑并保存；请检查网络后刷新。';});
@@ -173,12 +177,12 @@
   // ---- 筛选 / 展开 / 重做 ----
   function applyFilter(){
     var r=document.querySelector('input[name=rx-flt]:checked');if(!r)return;
-    var f=r.value,shown=0,notes=f==='notes'?load('relax1000.notes'):{};
-    qs.forEach(function(a){var id=a._qid,hasNote=typeof notes[id]==='string'&&notes[id].trim().length>0,h=f==='undone'?done(id):f==='wrong'?!W[id]:f==='notes'?!hasNote:false;if(view.hm&&M[id])h=true;a.classList.toggle('rx-hide',h);if(!h)shown++;});
+    var f=r.value,shown=0,notes=(overview||f==='notes')?load('relax1000.notes'):{};
+    qs.forEach(function(a){var id=a._qid,hasNote=typeof notes[id]==='string'&&notes[id].trim().length>0,h=(overview&&!hasNote)||(f==='undone'?done(id):f==='wrong'?!W[id]:f==='notes'?!hasNote:false);if(view.hm&&M[id])h=true;a.classList.toggle('rx-hide',h);if(!h)shown++;});
     var e=document.querySelector('.rx-empty');if(e){e.style.display=shown?'none':'block';e.textContent=f==='notes'?'本页没有符合条件的笔记题目。':f==='undone'?'这一页的题都做过了 🎉':f==='wrong'?'这一页没有错题 🎉':'这一页没有符合条件的题目。';}
   }
   document.querySelectorAll('input[name=rx-flt]').forEach(function(r){r.addEventListener('change',function(){view.f=r.value;saveView();applyFilter();});});
-  window.addEventListener('storage',function(e){if(e.key==='relax1000.notes'&&view.f==='notes'&&!document.querySelector('.rx-note textarea:focus'))applyFilter();});
+  window.addEventListener('storage',function(e){if(e.key==='relax1000.notes'&&(overview||view.f==='notes')&&!document.querySelector('.rx-note textarea:focus'))applyFilter();});
   var ex=document.getElementById('rx-expand');
   if(ex)ex.addEventListener('click',function(){var open=ex.dataset.open!=='1';document.querySelectorAll('details.ans').forEach(function(d){d.open=open;});ex.dataset.open=open?'1':'0';ex.textContent=open?'收起全部答案':'展开全部答案';});
   var redo=document.getElementById('rx-redo');
